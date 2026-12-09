@@ -177,6 +177,7 @@ import {
   Pause,
   Play,
   Trash2,
+  Undo2,
 } from "@lucide/vue";
 import GenreExclusionManager from "@/components/genre/GenreExclusionManager.vue";
 import ProviderIcon from "@/components/ProviderIcon.vue";
@@ -442,6 +443,21 @@ const toolbarMenuItems = computed(() => {
         props.itemDetails.provider != "library" ||
         !api.hasStreamingProviders.value ||
         !authManager.hasScope(Scope.LIBRARY_MANAGE),
+    },
+    {
+      label: "album_relink.undo",
+      icon: Undo2,
+      action: () => {
+        eventbus.emit("albumRelinkDialog", {
+          mode: "history",
+          albumId: props.itemDetails.item_id,
+          albumName: props.itemDetails.name,
+        });
+      },
+      hide:
+        props.itemDetails.provider !== "library" ||
+        props.itemDetails.media_type !== MediaType.ALBUM ||
+        !authManager.hasScope(Scope.LIBRARY_WRITE),
     },
     // toggle expand
     {

@@ -32,7 +32,7 @@ describe("confirmProviderRemoval", () => {
     vi.clearAllMocks();
   });
 
-  it("warns that a music source takes its library items along", () => {
+  it("uses the album retention warning and requires acknowledgement", () => {
     confirmProviderRemoval(
       providerConfig({ type: ProviderType.MUSIC }),
       "My Spotify",
@@ -41,9 +41,9 @@ describe("confirmProviderRemoval", () => {
 
     expect(emittedPayload()).toMatchObject({
       title: "settings.remove_provider",
-      message: "settings.remove_provider_confirm_music:My Spotify",
+      message: "settings.remove_music_source_with_album_retention:My Spotify",
       confirmLabel: "settings.remove_provider",
-      acknowledgement: "settings.remove_provider_acknowledge",
+      acknowledgement: "settings.remove_music_source_acknowledgement",
     });
   });
 

@@ -469,6 +469,7 @@ import {
   Sparkles,
   ThumbsDown,
   Trash2,
+  Undo2,
 } from "@lucide/vue";
 import type { Component } from "vue";
 
@@ -1324,6 +1325,11 @@ export const getContextMenuItems = async function (
   // could go stale
   const unavailable = items.length === 1 && !itemIsAvailable(items[0]);
   const canFindOnMusicServices = unavailable && canEditLibrary;
+  const canRelinkAlbum =
+    canEditLibrary &&
+    items.length === 1 &&
+    firstItem.media_type === MediaType.ALBUM &&
+    firstItem.provider === "library";
   if (
     items.length === 1 &&
     ![MediaType.COLLECTION, MediaType.PODCAST_EPISODE].includes(
@@ -1336,6 +1342,14 @@ export const getContextMenuItems = async function (
       label: unavailable ? "find_on_music_services" : "refresh_item",
       labelArgs: [],
       action: async () => {
+        if (unavailable && canRelinkAlbum) {
+          eventbus.emit("albumRelinkDialog", {
+            mode: "candidates",
+            albumId: firstItem.item_id,
+            albumName: firstItem.name,
+          });
+          return;
+        }
         const updatedInfo = await api.refreshItem(items[0]);
         if (updatedInfo) {
           // Emit synthetic MEDIA_ITEM_UPDATED event to trigger UI refresh
@@ -1348,6 +1362,20 @@ export const getContextMenuItems = async function (
         }
       },
       icon: RefreshCw,
+    });
+  }
+  if (canRelinkAlbum) {
+    contextMenuItems.push({
+      label: "album_relink.undo",
+      labelArgs: [],
+      icon: Undo2,
+      action: () => {
+        eventbus.emit("albumRelinkDialog", {
+          mode: "history",
+          albumId: firstItem.item_id,
+          albumName: firstItem.name,
+        });
+      },
     });
   }
   // export playlist

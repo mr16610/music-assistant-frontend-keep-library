@@ -4,7 +4,7 @@ import { $t } from "@/plugins/i18n";
 
 // provider types whose removal takes more with it than the provider itself
 const REMOVAL_MESSAGE_KEYS: Partial<Record<ProviderType, string>> = {
-  [ProviderType.MUSIC]: "settings.remove_provider_confirm_music",
+  [ProviderType.MUSIC]: "settings.remove_music_source_with_album_retention",
   [ProviderType.PLAYER]: "settings.remove_provider_confirm_player",
 };
 
@@ -25,7 +25,7 @@ export const confirmProviderRemoval = function (
     confirmLabel: $t("settings.remove_provider"),
     acknowledgement:
       config.type === ProviderType.MUSIC
-        ? $t("settings.remove_provider_acknowledge")
+        ? $t("settings.remove_music_source_acknowledgement")
         : undefined,
     onConfirm,
   });

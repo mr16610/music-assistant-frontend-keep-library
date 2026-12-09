@@ -1374,9 +1374,9 @@
             "empty_text_container": "There is no folder, drive or network share to pick from yet. Map the folder that holds your files into the Music Assistant container and restart it.",
             "empty_text_member": "There is no folder, drive or network share to pick from yet. Ask an administrator to add one."
         },
-        "remove_provider_confirm_music": "Remove \"{0}\"? All music that this source provides is removed from your library, along with its play history. This cannot be undone.",
+        "remove_music_source_with_album_retention": "Remove \"{0}\"? Saved and favorited albums stay in your library. Albums without another playable source will be unavailable. Other entries and play history from this source may be removed permanently.",
         "remove_provider_confirm_player": "Remove \"{0}\"? Its players and their settings are removed too. This cannot be undone.",
-        "remove_provider_acknowledge": "I understand that this removes music from my library"
+        "remove_music_source_acknowledgement": "I understand that some library entries and play history may be removed"
     },
     "show_info": "Show info",
     "show_select_boxes": "Show selection boxes",
@@ -3412,6 +3412,25 @@
     },
     "not_in_library": "Not in your library",
     "find_on_music_services": "Find on your music services",
+    "album_relink": {
+        "review": "Review album matches",
+        "review_description": "Choose a release to link to {album}.",
+        "undo": "Undo match",
+        "undo_description": "Choose a match to undo for {album}. Future searches will skip that release.",
+        "loading": "Loading album matches…",
+        "no_candidates": "No matching releases found on your music services.",
+        "no_history": "This album has no matches to undo.",
+        "load_failed": "Could not load album matches.",
+        "retry": "Retry",
+        "match": "Matching release",
+        "needs_confirmation": "Check this release",
+        "confirm": "Confirm match",
+        "reject": "Reject",
+        "confirmed": "Album linked.",
+        "rejected": "Release rejected.",
+        "undone": "Match undone.",
+        "update_failed": "Could not update the album match."
+    },
     "edit_rows": "Edit rows",
     "edit_rows_subtitle": "Applies to every artist page",
     "edit_rows_subtitle_genre": "Applies to every genre page",

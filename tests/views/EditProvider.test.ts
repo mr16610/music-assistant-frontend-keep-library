@@ -1327,11 +1327,11 @@ describe("EditProvider", () => {
       ([event]) => event === "deleteConfirmationDialog",
     );
     expect(removeCall?.[1].message).toBe(
-      "settings.remove_provider_confirm_music",
+      "settings.remove_music_source_with_album_retention",
     );
     // the stubbed t returns the key, so the name is checked where it is passed
     expect(i18nMock.t).toHaveBeenCalledWith(
-      "settings.remove_provider_confirm_music",
+      "settings.remove_music_source_with_album_retention",
       ["My Spotify"],
     );
 
@@ -1374,7 +1374,7 @@ describe("EditProvider", () => {
     await wrapper.get("button-stub").trigger("click");
 
     expect(i18nMock.t).toHaveBeenCalledWith(
-      "settings.remove_provider_confirm_music",
+      "settings.remove_music_source_with_album_retention",
       ["Spotify (sam)"],
     );
   });

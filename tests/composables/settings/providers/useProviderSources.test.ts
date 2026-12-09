@@ -691,7 +691,7 @@ describe("removeSource", () => {
       expect.objectContaining({ onConfirm: expect.any(Function) }),
     );
     expect(i18nMock.$t).toHaveBeenCalledWith(
-      "settings.remove_provider_confirm_music",
+      "settings.remove_music_source_with_album_retention",
       ["My Spotify"],
     );
     expect(apiMock.removeProviderConfig).not.toHaveBeenCalled();

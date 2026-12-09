@@ -1,7 +1,7 @@
 /**
  * A library item none of the music services has any more (a source that was
  * removed, a track a service pulled) can be looked up on them again from its
- * context menu, which is the server's refresh with a substitute search.
+ * context menu. Library albums open the candidate review dialog.
  */
 import { showContextMenuForMediaItem } from "@/layouts/default/ItemContextMenu.vue";
 import type { ContextMenuDialogEvent } from "@/plugins/eventbus";
@@ -75,14 +75,19 @@ describe("the context menu of an unavailable library item", () => {
     expect(labels).not.toContain("refresh_item");
   });
 
-  it("runs the server's refresh with its substitute search", async () => {
+  it("opens candidate review without refreshing the album", async () => {
     await showContextMenuForMediaItem(gone, undefined, 0, 0, true, true);
 
     await emittedMenus[0].items
       .find((entry) => entry.label === "find_on_music_services")
       ?.action?.();
 
-    expect(apiMock.refreshItem).toHaveBeenCalledWith(gone);
+    expect(apiMock.refreshItem).not.toHaveBeenCalled();
+    expect(emittedMenus[1]).toEqual({
+      mode: "candidates",
+      albumId: gone.item_id,
+      albumName: gone.name,
+    });
   });
 
   it("lets an admin look it up as well", async () => {

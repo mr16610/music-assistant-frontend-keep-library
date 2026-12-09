@@ -128,6 +128,29 @@ const DEBUG = process.env.NODE_ENV === "development";
 // matches its own. Raise it when a change would break the previous stable server.
 export const MIN_SERVER_SCHEMA_VERSION = 113;
 
+export interface AlbumMatchCandidate {
+  provider_instance: string;
+  provider_domain: string;
+  provider_name: string;
+  item_id: string;
+  name: string;
+  version: string;
+  year: number | null;
+  artists: string[];
+  evidence: "match" | "needs_confirmation";
+}
+
+export interface AlbumRelinkOperation {
+  id: number;
+  provider_domain: string;
+  provider_instance: string;
+  provider_item_id: string;
+  undone: boolean;
+  timestamp_created: number;
+}
+
+const albumRelinkOptions: CommandOptions = { suppressGlobalError: true };
+
 // Server error codes of a missing or rejected sign-in; the login UI reports these itself
 const AUTHENTICATION_REQUIRED_ERROR_CODE = 20;
 const AUTHENTICATION_FAILED_ERROR_CODE = 21;
@@ -1973,6 +1996,56 @@ export class MusicAssistantApi {
     return this.sendCommand("music/refresh_item", {
       media_item,
     });
+  }
+
+  public getAlbumMatchCandidates(
+    db_id: string,
+  ): Promise<AlbumMatchCandidate[]> {
+    return this.sendCommand(
+      "music/albums/match_candidates",
+      { db_id },
+      albumRelinkOptions,
+    );
+  }
+
+  public confirmAlbumMatch(
+    db_id: string,
+    provider_instance: string,
+    provider_item_id: string,
+  ): Promise<Album> {
+    return this.sendCommand(
+      "music/albums/confirm_match",
+      { db_id, provider_instance, provider_item_id },
+      albumRelinkOptions,
+    );
+  }
+
+  public rejectAlbumMatchCandidate(
+    db_id: string,
+    provider_instance: string,
+    provider_item_id: string,
+  ): Promise<void> {
+    return this.sendCommand(
+      "music/albums/reject_match_candidate",
+      { db_id, provider_instance, provider_item_id },
+      albumRelinkOptions,
+    );
+  }
+
+  public getAlbumRelinkHistory(db_id: string): Promise<AlbumRelinkOperation[]> {
+    return this.sendCommand(
+      "music/albums/relink_history",
+      { db_id },
+      albumRelinkOptions,
+    );
+  }
+
+  public undoAlbumMatch(db_id: string, operation_id: number): Promise<Album> {
+    return this.sendCommand(
+      "music/albums/undo_match",
+      { db_id, operation_id, reject_candidate: true },
+      albumRelinkOptions,
+    );
   }
 
   public updateMetadata(

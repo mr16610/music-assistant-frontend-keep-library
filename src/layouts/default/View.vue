@@ -27,6 +27,7 @@
           <create-smart-playlist-dialog />
           <import-playlist-dialog />
           <migrate-playlist-dialog />
+          <album-relink-dialog />
           <playlist-access-dialog />
           <share-link-dialog />
           <play-announcement-dialog />
@@ -89,6 +90,7 @@ import { store } from "@/plugins/store";
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useRoute } from "vue-router";
 import AddToPlaylistDialog from "./AddToPlaylistDialog.vue";
+import AlbumRelinkDialog from "./AlbumRelinkDialog.vue";
 import AudioOverlayDialog from "./AudioOverlayDialog.vue";
 import CreatePlaylistDialog from "./CreatePlaylistDialog.vue";
 import CreateSmartPlaylistDialog from "./CreateSmartPlaylistDialog.vue";

@@ -93,6 +93,12 @@ export type MigratePlaylistDialogEvent = {
   playlist: Playlist;
 };
 
+export interface AlbumRelinkDialogEvent {
+  mode: "candidates" | "history";
+  albumId: string;
+  albumName: string;
+}
+
 export type PlaylistAccessDialogEvent = {
   playlist: Playlist;
 };
@@ -207,6 +213,7 @@ export type Events = {
   linkGenreDialog: LinkGenreDialogEvent;
   importPlaylistDialog: ImportPlaylistEvent;
   migratePlaylistDialog: MigratePlaylistDialogEvent;
+  albumRelinkDialog: AlbumRelinkDialogEvent;
   playlistAccessDialog: PlaylistAccessDialogEvent;
   shareLinkPreview: ShareLinkPreviewEvent;
   createSmartPlaylist: CreateSmartPlaylistEvent;
