@@ -140,6 +140,13 @@ export interface AlbumMatchCandidate {
   evidence: "match" | "needs_confirmation";
 }
 
+// how many library items of one media type left the library, and how many stayed
+// because another source still holds them
+export interface ProviderLibraryRemovalCount {
+  removed: number;
+  kept: number;
+}
+
 export interface AlbumMatchCandidateProvider {
   provider_instance: string;
   provider_domain: string;
@@ -3239,6 +3246,19 @@ export class MusicAssistantApi {
         instance_id,
         keep_library,
       },
+      { suppressGlobalError: true },
+    );
+  }
+
+  public removeProviderLibraryItems(
+    provider_instance_id: string,
+    media_types: MediaType[],
+  ): Promise<Record<string, ProviderLibraryRemovalCount>> {
+    // Remove what a music source added to the library for media types whose
+    // library sync is turned off. Callers report a failure themselves.
+    return this.sendCommand(
+      "music/remove_provider_library_items",
+      { provider_instance_id, media_types },
       { suppressGlobalError: true },
     );
   }

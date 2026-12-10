@@ -1381,7 +1381,15 @@
         "remove_provider_confirm_player": "Remove \"{0}\"? Its players and their settings are removed too. This cannot be undone.",
         "remove_music_source_and_library_title": "Remove {0} and its library?",
         "remove_music_source_and_library_description": "Artists, tracks, and albums saved only through {0} will be removed from Music Assistant, along with your {0} playlists. Music available through another source and local Music Assistant playlists will stay.",
-        "remove_music_source_and_library": "Remove {0} and its library"
+        "remove_music_source_and_library": "Remove {0} and its library",
+        "library_sync_off": {
+            "title": "Remove what {0} added to your library?",
+            "message": "You turned off syncing these from {0}. What earlier syncs added stays in Music Assistant unless you remove it. Removing takes out only what no other source has in your library, and nothing changes in your {0} account. Turning a sync back on adds everything again.",
+            "keep": "Keep in library",
+            "remove": "Remove from library",
+            "removed": "{removed} items removed from your library. {kept} stay because another source has them.",
+            "remove_failed": "Could not remove what {0} added to your library"
+        }
     },
     "show_info": "Show info",
     "show_select_boxes": "Show selection boxes",

@@ -14,6 +14,7 @@ import {
   type ConfigEntry,
   ConfigEntryType,
   EventType,
+  MediaType,
   ProviderFeature,
   ProviderSharing,
   ProviderStatus,
@@ -81,6 +82,8 @@ const {
     providers: {},
     reloadProvider: vi.fn<MusicAssistantApi["reloadProvider"]>(),
     removeProviderConfig: vi.fn<MusicAssistantApi["removeProviderConfig"]>(),
+    removeProviderLibraryItems:
+      vi.fn<MusicAssistantApi["removeProviderLibraryItems"]>(),
     saveProviderConfig: vi.fn<MusicAssistantApi["saveProviderConfig"]>(),
     subscribe: vi.fn(),
   },
@@ -2191,6 +2194,132 @@ function sendspinConfig(): ProviderConfig {
     type: ProviderType.PLAYER,
   });
 }
+
+describe("EditProvider with a library sync option turned off", () => {
+  const artistSyncOn = function (): ProviderConfig {
+    const config = spotifyConfig(ProviderStatus.LOADED);
+    config.name = "My Spotify";
+    config.values.library_sync_artists = {
+      category: "sync_options",
+      default_value: true,
+      key: "library_sync_artists",
+      label: "Sync library artists",
+      options: [],
+      required: false,
+      type: ConfigEntryType.BOOLEAN,
+      value: true,
+    };
+    return config;
+  };
+
+  const submit = async function (values: Record<string, boolean>) {
+    const formMethods = { saveFailed: vi.fn(), discardChanges: vi.fn() };
+    apiMock.getProviderConfig.mockResolvedValue(artistSyncOn());
+    apiMock.saveProviderConfig.mockResolvedValue(artistSyncOn());
+    const wrapper = shallowMount(EditProvider, {
+      props: { instanceId: "spotify--test" },
+      global: {
+        mocks: { $t: (key: string) => key },
+        stubs: {
+          ...providerDetailsStubs,
+          EditConfig: {
+            name: "EditConfig",
+            template: "<div />",
+            methods: formMethods,
+          },
+        },
+      },
+    });
+    await flushPromises();
+    wrapper.findComponent({ name: "EditConfig" }).vm.$emit("submit", values);
+    await flushPromises();
+    const dialog = eventbusMock.emit.mock.calls.find(
+      ([event]) => event === "deleteConfirmationDialog",
+    )?.[1];
+    return { dialog, formMethods };
+  };
+
+  it("asks before saving, and keeps the library on Keep", async () => {
+    const { dialog, formMethods } = await submit({
+      library_sync_artists: false,
+    });
+
+    expect(apiMock.saveProviderConfig).not.toHaveBeenCalled();
+    expect(formMethods.saveFailed).toHaveBeenCalledOnce();
+    expect(dialog.items).toEqual(["artists"]);
+    expect(i18nMock.t).toHaveBeenCalledWith("settings.library_sync_off.title", [
+      "My Spotify",
+    ]);
+
+    dialog.alternative.onConfirm();
+    await flushPromises();
+
+    expect(formMethods.discardChanges).toHaveBeenCalledOnce();
+    expect(apiMock.saveProviderConfig).toHaveBeenCalledWith(
+      "spotify",
+      { library_sync_artists: false, enabled: true },
+      "spotify--test",
+      { suppressGlobalError: true },
+    );
+    expect(apiMock.removeProviderLibraryItems).not.toHaveBeenCalled();
+    expect(routerMock.push).toHaveBeenCalledWith({ name: "musicsettings" });
+  });
+
+  it("removes what the source added once the settings are saved", async () => {
+    apiMock.removeProviderLibraryItems.mockResolvedValue({
+      artist: { removed: 120, kept: 3 },
+    });
+    const { dialog } = await submit({ library_sync_artists: false });
+
+    dialog.onConfirm();
+    await flushPromises();
+
+    expect(apiMock.saveProviderConfig).toHaveBeenCalledOnce();
+    expect(apiMock.removeProviderLibraryItems).toHaveBeenCalledWith(
+      "spotify--test",
+      [MediaType.ARTIST],
+    );
+    expect(apiMock.saveProviderConfig.mock.invocationCallOrder[0]).toBeLessThan(
+      apiMock.removeProviderLibraryItems.mock.invocationCallOrder[0],
+    );
+    expect(i18nMock.t).toHaveBeenCalledWith(
+      "settings.library_sync_off.removed",
+      { name: "My Spotify", removed: 120, kept: 3 },
+    );
+    expect(toastMock.success).toHaveBeenCalledWith(
+      "settings.library_sync_off.removed",
+    );
+  });
+
+  it("reports a removal that fails after the settings were saved", async () => {
+    apiMock.removeProviderLibraryItems.mockRejectedValue(new Error("timeout"));
+    const { dialog } = await submit({ library_sync_artists: false });
+
+    dialog.onConfirm();
+    await flushPromises();
+
+    expect(toastMock.success).toHaveBeenCalledWith("settings.provider_saved");
+    expect(toastMock.error).toHaveBeenCalledWith(
+      "settings.library_sync_off.remove_failed",
+      { description: "Error: timeout" },
+    );
+  });
+
+  it("saves nothing when the question is cancelled", async () => {
+    const { formMethods } = await submit({ library_sync_artists: false });
+
+    expect(apiMock.saveProviderConfig).not.toHaveBeenCalled();
+    expect(formMethods.saveFailed).toHaveBeenCalledOnce();
+    expect(formMethods.discardChanges).not.toHaveBeenCalled();
+  });
+
+  it("saves at once when no library sync option is turned off", async () => {
+    const { dialog } = await submit({ library_sync_artists: true });
+
+    expect(dialog).toBeUndefined();
+    expect(apiMock.saveProviderConfig).toHaveBeenCalledOnce();
+  });
+});
 
 /**
  * The spotify provider config these tests load, with a single `account` entry.

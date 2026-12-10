@@ -338,6 +338,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useLibrarySyncRemoval } from "@/composables/settings/providers/useLibrarySyncRemoval";
 import { useProviderAccess } from "@/composables/settings/providers/useProviderAccess";
 import { useConfigAction } from "@/composables/useConfigAction";
 import { useEditedProviderName } from "@/composables/useEditedProviderName";
@@ -361,6 +362,7 @@ import {
 } from "@/helpers/provider_permissions";
 import { goBack } from "@/helpers/navigation";
 import { confirmProviderRemoval } from "@/helpers/provider_removal";
+import { librarySyncTurnedOff } from "@/helpers/library_sync_turned_off";
 import { getProviderSettingsMenuItems } from "@/helpers/provider_settings_actions";
 import { providerPageEntries } from "@/helpers/settings_pages";
 import {
@@ -377,6 +379,7 @@ import {
   ConfigEntry,
   ConfigValueType,
   EventType,
+  MediaType,
   ProviderConfig,
   ProviderStatus,
   ProviderType,
@@ -424,6 +427,7 @@ const saveErrorOpen = ref(false);
 const saveErrorMessage = ref("");
 const lastSubmitValues = ref<Record<string, ConfigValueType>>();
 const editedProviderName = useEditedProviderName();
+const { askLibrarySyncRemoval, removeLibraryItems } = useLibrarySyncRemoval();
 const {
   users,
   accessShareCandidates,
@@ -716,21 +720,43 @@ const retrySave = function () {
   if (lastSubmitValues.value) onSubmit(lastSubmitValues.value);
 };
 
-const onSubmit = async function (values: Record<string, ConfigValueType>) {
+const onSubmit = function (values: Record<string, ConfigValueType>) {
+  const turnedOff =
+    config.value!.type === ProviderType.MUSIC && config.value!.enabled
+      ? librarySyncTurnedOff(config.value!.values, values)
+      : [];
+  if (!turnedOff.length) {
+    saveConfig(values, []);
+    return;
+  }
+  // nothing is saved until the user chooses, and cancelling keeps the edits guarded
+  editConfig.value?.saveFailed();
+  askLibrarySyncRemoval(providerName.value, turnedOff, (removeItems) => {
+    editConfig.value?.discardChanges();
+    saveConfig(values, removeItems ? turnedOff : []);
+  });
+};
+
+const saveConfig = function (
+  values: Record<string, ConfigValueType>,
+  removeItemsOf: MediaType[],
+) {
   // save provider config
   loading.value = true;
   lastSubmitValues.value = values;
   values["enabled"] = config.value!.enabled;
+  const instanceId = config.value!.instance_id;
+  const name = providerName.value;
   // the save error dialog shows the server's reason, so skip the global toast
   api
-    .saveProviderConfig(
-      config.value!.domain,
-      values,
-      config.value!.instance_id,
-      { suppressGlobalError: true },
-    )
+    .saveProviderConfig(config.value!.domain, values, instanceId, {
+      suppressGlobalError: true,
+    })
     .then(() => {
       toast.success(t("settings.provider_saved"));
+      if (removeItemsOf.length) {
+        void removeLibraryItems(instanceId, name, removeItemsOf);
+      }
       backToProviders();
     })
     .catch((err) => {
