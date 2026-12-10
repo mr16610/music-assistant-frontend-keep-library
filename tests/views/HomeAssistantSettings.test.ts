@@ -559,8 +559,10 @@ describe("HomeAssistantSettings menu", () => {
 
     await request.onConfirm();
 
+    // Home Assistant offers no library choice, so none is sent along
     expect(apiMock.removeProviderConfig).toHaveBeenCalledExactlyOnceWith(
       "hass",
+      undefined,
     );
     expect(toastMock.success).toHaveBeenCalledWith("settings.provider_removed");
   });
