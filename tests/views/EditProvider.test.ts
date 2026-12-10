@@ -2214,7 +2214,8 @@ describe("EditProvider with a library sync option turned off", () => {
 
   const submit = async function (values: Record<string, boolean>) {
     const formMethods = { saveFailed: vi.fn(), discardChanges: vi.fn() };
-    apiMock.getProviderConfig.mockResolvedValue(artistSyncOn());
+    // a fresh copy per call, as from the server
+    apiMock.getProviderConfig.mockImplementation(async () => artistSyncOn());
     apiMock.saveProviderConfig.mockResolvedValue(artistSyncOn());
     const wrapper = shallowMount(EditProvider, {
       props: { instanceId: "spotify--test" },
@@ -2224,6 +2225,7 @@ describe("EditProvider with a library sync option turned off", () => {
           ...providerDetailsStubs,
           EditConfig: {
             name: "EditConfig",
+            props: ["configEntries"],
             template: "<div />",
             methods: formMethods,
           },
@@ -2231,7 +2233,12 @@ describe("EditProvider with a library sync option turned off", () => {
       },
     });
     await flushPromises();
-    wrapper.findComponent({ name: "EditConfig" }).vm.$emit("submit", values);
+    const form = wrapper.findComponent({ name: "EditConfig" });
+    // like the real form, edit the loaded entries in place before submitting
+    for (const entry of form.props("configEntries") as ConfigEntry[]) {
+      if (entry.key in values) entry.value = values[entry.key];
+    }
+    form.vm.$emit("submit", values);
     await flushPromises();
     const dialog = eventbusMock.emit.mock.calls.find(
       ([event]) => event === "deleteConfirmationDialog",
@@ -2311,6 +2318,44 @@ describe("EditProvider with a library sync option turned off", () => {
     expect(apiMock.saveProviderConfig).not.toHaveBeenCalled();
     expect(formMethods.saveFailed).toHaveBeenCalledOnce();
     expect(formMethods.discardChanges).not.toHaveBeenCalled();
+  });
+
+  it("compares with the stored settings, not the entries the form edited", async () => {
+    const { dialog } = await submit({ library_sync_artists: false });
+
+    expect(apiMock.getProviderConfig).toHaveBeenLastCalledWith("spotify--test");
+    expect(dialog?.items).toEqual(["artists"]);
+  });
+
+  it("shows a failed lookup of the stored settings as a failed save", async () => {
+    apiMock.getProviderConfig.mockResolvedValueOnce(artistSyncOn());
+    apiMock.getProviderConfig.mockRejectedValueOnce(new Error("offline"));
+    const formMethods = { saveFailed: vi.fn(), discardChanges: vi.fn() };
+    const wrapper = shallowMount(EditProvider, {
+      props: { instanceId: "spotify--test" },
+      global: {
+        mocks: { $t: (key: string) => key },
+        stubs: {
+          ...providerDetailsStubs,
+          EditConfig: {
+            name: "EditConfig",
+            template: "<div />",
+            methods: formMethods,
+          },
+        },
+      },
+    });
+    await flushPromises();
+    wrapper
+      .findComponent({ name: "EditConfig" })
+      .vm.$emit("submit", { library_sync_artists: false });
+    await flushPromises();
+
+    expect(apiMock.saveProviderConfig).not.toHaveBeenCalled();
+    expect(formMethods.saveFailed).toHaveBeenCalledOnce();
+    const errorDialog = wrapper.findComponent(ProviderSaveErrorDialog);
+    expect(errorDialog.props("open")).toBe(true);
+    expect(errorDialog.props("message")).toBe("Error: offline");
   });
 
   it("saves at once when no library sync option is turned off", async () => {

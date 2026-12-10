@@ -720,11 +720,27 @@ const retrySave = function () {
   if (lastSubmitValues.value) onSubmit(lastSubmitValues.value);
 };
 
-const onSubmit = function (values: Record<string, ConfigValueType>) {
-  const turnedOff =
-    config.value!.type === ProviderType.MUSIC && config.value!.enabled
-      ? librarySyncTurnedOff(config.value!.values, values)
-      : [];
+const onSubmit = async function (values: Record<string, ConfigValueType>) {
+  if (config.value!.type !== ProviderType.MUSIC || !config.value!.enabled) {
+    saveConfig(values, []);
+    return;
+  }
+  // the form edits the loaded entries in place, so what is stored now has to
+  // come from the server
+  loading.value = true;
+  lastSubmitValues.value = values;
+  let turnedOff: MediaType[];
+  try {
+    const stored = await api.getProviderConfig(config.value!.instance_id);
+    turnedOff = librarySyncTurnedOff(stored.values, values);
+  } catch (err) {
+    loading.value = false;
+    saveErrorMessage.value = String(err);
+    saveErrorOpen.value = true;
+    editConfig.value?.saveFailed();
+    return;
+  }
+  loading.value = false;
   if (!turnedOff.length) {
     saveConfig(values, []);
     return;
