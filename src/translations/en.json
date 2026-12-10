@@ -3423,6 +3423,8 @@
         "undo": "Undo match",
         "undo_description": "Choose a match to undo for {album}. Future searches will skip that release.",
         "loading": "Loading album matches…",
+        "searching": "Searching {providers}…",
+        "provider_failed": "Could not search {providers}.",
         "no_candidates": "No matching releases found on your music services.",
         "no_history": "This album has no matches to undo.",
         "load_failed": "Could not load album matches.",

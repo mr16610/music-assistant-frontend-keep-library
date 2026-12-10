@@ -25,10 +25,7 @@
           </Button>
         </div>
         <template v-else-if="reviewing">
-          <p v-if="!candidates.length" role="status">
-            {{ $t("album_relink.no_candidates") }}
-          </p>
-          <ul v-else class="space-y-2">
+          <ul v-if="candidates.length" class="space-y-2">
             <li
               v-for="candidate in candidates"
               :key="
@@ -73,6 +70,28 @@
               </div>
             </li>
           </ul>
+          <p v-if="searching.length" role="status">
+            {{
+              $t("album_relink.searching", {
+                providers: providerNames(searching),
+              })
+            }}
+          </p>
+          <p v-else-if="!candidates.length && !failed.length" role="status">
+            {{ $t("album_relink.no_candidates") }}
+          </p>
+          <div v-if="failed.length && !searching.length" class="space-y-2">
+            <p role="alert">
+              {{
+                $t("album_relink.provider_failed", {
+                  providers: providerNames(failed),
+                })
+              }}
+            </p>
+            <Button variant="outline" :disabled="saving" @click="retryFailed">
+              {{ $t("album_relink.retry") }}
+            </Button>
+          </div>
         </template>
         <template v-else>
           <p v-if="!operations.length" role="status">
@@ -129,6 +148,7 @@ import {
 import {
   api,
   type AlbumMatchCandidate,
+  type AlbumMatchCandidateProvider,
   type AlbumRelinkOperation,
 } from "@/plugins/api";
 import { eventbus, type AlbumRelinkDialogEvent } from "@/plugins/eventbus";
@@ -145,6 +165,9 @@ const loading = ref(false);
 const loadFailed = ref(false);
 const saving = ref(false);
 const candidates = ref<AlbumMatchCandidate[]>([]);
+// providers still being searched, and those whose search failed
+const searching = ref<AlbumMatchCandidateProvider[]>([]);
+const failed = ref<AlbumMatchCandidateProvider[]>([]);
 const operations = ref<AlbumRelinkOperation[]>([]);
 const dateTime = computed(
   () =>
@@ -161,6 +184,82 @@ function providerName(operation: AlbumRelinkOperation) {
   );
 }
 
+function providerNames(providers: AlbumMatchCandidateProvider[]) {
+  return providers.map((provider) => provider.provider_name).join(", ");
+}
+
+function addCandidates(results: AlbumMatchCandidate[]) {
+  const known = new Set(
+    candidates.value.map((entry) =>
+      JSON.stringify([entry.provider_instance, entry.item_id]),
+    ),
+  );
+  const added = results.filter(
+    (entry) =>
+      !known.has(JSON.stringify([entry.provider_instance, entry.item_id])),
+  );
+  // matching releases stay ahead of releases to check, in arrival order
+  candidates.value = [...candidates.value, ...added].sort(
+    (a, b) => Number(a.evidence !== "match") - Number(b.evidence !== "match"),
+  );
+}
+
+// Search each provider on its own, so a fast provider's releases show while a slow or
+// rate limited one is still searching
+async function searchProviders(
+  current: AlbumRelinkDialogEvent,
+  providers: AlbumMatchCandidateProvider[],
+) {
+  searching.value = [...searching.value, ...providers];
+  await Promise.all(
+    providers.map(async (provider) => {
+      try {
+        const results = await api.getAlbumMatchCandidates(
+          current.albumId,
+          provider.provider_instance,
+        );
+        if (request.value === current) addCandidates(results);
+      } catch {
+        if (request.value === current)
+          failed.value = [...failed.value, provider];
+      } finally {
+        if (request.value === current)
+          searching.value = searching.value.filter(
+            // the ref holds reactive copies, so compare by instance id
+            (entry) => entry.provider_instance !== provider.provider_instance,
+          );
+      }
+    }),
+  );
+  if (request.value !== current || !failed.value.length) return;
+  if (!candidates.value.length) {
+    loadFailed.value = true;
+    toast.error(t("album_relink.load_failed"));
+    return;
+  }
+  toast.error(
+    t("album_relink.provider_failed", {
+      providers: providerNames(failed.value),
+    }),
+  );
+}
+
+async function loadCandidates(current: AlbumRelinkDialogEvent) {
+  const providers = await api.getAlbumMatchCandidateProviders(current.albumId);
+  if (request.value !== current) return;
+  loading.value = false;
+  await searchProviders(current, providers);
+}
+
+function retryFailed() {
+  const current = request.value;
+  if (!current) return;
+  const providers = failed.value;
+  failed.value = [];
+  loadFailed.value = false;
+  void searchProviders(current, providers);
+}
+
 function setOpen(value: boolean) {
   if (saving.value) return;
   open.value = value;
@@ -172,10 +271,12 @@ async function load() {
   if (!current) return;
   loading.value = true;
   loadFailed.value = false;
+  candidates.value = [];
+  searching.value = [];
+  failed.value = [];
   try {
     if (current.mode === "candidates") {
-      const results = await api.getAlbumMatchCandidates(current.albumId);
-      if (request.value === current) candidates.value = results;
+      await loadCandidates(current);
     } else {
       const history = await api.getAlbumRelinkHistory(current.albumId);
       if (request.value === current)

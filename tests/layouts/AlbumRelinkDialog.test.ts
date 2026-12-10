@@ -3,8 +3,10 @@ import { eventbus } from "@/plugins/eventbus";
 import { i18n } from "@/plugins/i18n";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "vue-sonner";
 
 const api = vi.hoisted(() => ({
+  getAlbumMatchCandidateProviders: vi.fn(),
   getAlbumMatchCandidates: vi.fn(),
   rejectAlbumMatchCandidate: vi.fn(),
   confirmAlbumMatch: vi.fn(),
@@ -30,8 +32,15 @@ const candidate = {
   evidence: "needs_confirmation",
 };
 
+const tidal = {
+  provider_instance: "tidal--test",
+  provider_domain: "tidal",
+  provider_name: "Test Tidal",
+};
+
 beforeEach(() => {
   vi.resetAllMocks();
+  api.getAlbumMatchCandidateProviders.mockResolvedValue([tidal]);
   document.body.innerHTML = "";
   mount(AlbumRelinkDialog, {
     attachTo: document.body,
@@ -69,7 +78,10 @@ describe("album relink dialog", () => {
     ]);
 
     await open("candidates");
-    expect(api.getAlbumMatchCandidates).toHaveBeenCalledWith("42");
+    expect(api.getAlbumMatchCandidates).toHaveBeenCalledWith(
+      "42",
+      "tidal--test",
+    );
     expect(dialogText()).toContain("Test Artist");
     expect(api.confirmAlbumMatch).not.toHaveBeenCalled();
     await click("Reject");
@@ -117,5 +129,107 @@ describe("album relink dialog", () => {
     await open("candidates");
     await click("Reject");
     expect(dialogText()).toContain("Original release");
+  });
+  describe("per-provider search", () => {
+    const spotify = {
+      provider_instance: "spotify--test",
+      provider_domain: "spotify",
+      provider_name: "Spotify",
+    };
+    const apple = {
+      provider_instance: "apple_music--test",
+      provider_domain: "apple_music",
+      provider_name: "Apple Music",
+    };
+    const spotifyRelease = {
+      ...candidate,
+      provider_instance: "spotify--test",
+      provider_name: "Spotify",
+      item_id: "sp",
+      name: "Spotify release",
+    };
+    const appleRelease = {
+      ...candidate,
+      provider_instance: "apple_music--test",
+      provider_name: "Apple Music",
+      item_id: "am",
+      name: "Apple release",
+      evidence: "match",
+    };
+
+    it("shows a fast provider's releases while a slow one is still searching", async () => {
+      let answerSpotify: (value: unknown) => void = () => {};
+      api.getAlbumMatchCandidateProviders.mockResolvedValue([spotify, apple]);
+      api.getAlbumMatchCandidates.mockImplementation(
+        (_id: string, provider: string) =>
+          provider === "spotify--test"
+            ? new Promise((resolve) => (answerSpotify = resolve))
+            : Promise.resolve([appleRelease]),
+      );
+
+      await open("candidates");
+      expect(api.getAlbumMatchCandidates).toHaveBeenCalledWith(
+        "42",
+        "spotify--test",
+      );
+      expect(api.getAlbumMatchCandidates).toHaveBeenCalledWith(
+        "42",
+        "apple_music--test",
+      );
+      expect(dialogText()).toContain("Apple release");
+      expect(dialogText()).toContain("Searching Spotify…");
+      expect(dialogText()).not.toContain("No matching releases");
+
+      answerSpotify([spotifyRelease]);
+      await flushPromises();
+      const text = dialogText()!;
+      expect(text).not.toContain("Searching");
+      // the matching release stays ahead of the release to check
+      expect(text.indexOf("Apple release")).toBeLessThan(
+        text.indexOf("Spotify release"),
+      );
+    });
+
+    it("keeps found releases when one provider fails and retries only that provider", async () => {
+      api.getAlbumMatchCandidateProviders.mockResolvedValue([spotify, apple]);
+      api.getAlbumMatchCandidates.mockImplementation(
+        (_id: string, provider: string) =>
+          provider === "spotify--test"
+            ? Promise.reject(new Error("rate limited"))
+            : Promise.resolve([appleRelease]),
+      );
+
+      await open("candidates");
+      expect(dialogText()).toContain("Apple release");
+      expect(dialogText()).toContain("Could not search Spotify.");
+      expect(toast.error).toHaveBeenCalledWith("Could not search Spotify.");
+
+      api.getAlbumMatchCandidates.mockReset();
+      api.getAlbumMatchCandidates.mockResolvedValue([spotifyRelease]);
+      await click("Retry");
+      expect(api.getAlbumMatchCandidates).toHaveBeenCalledTimes(1);
+      expect(api.getAlbumMatchCandidates).toHaveBeenCalledWith(
+        "42",
+        "spotify--test",
+      );
+      expect(dialogText()).toContain("Spotify release");
+      expect(dialogText()).not.toContain("Could not search");
+    });
+
+    it("reports a failure when every provider fails", async () => {
+      api.getAlbumMatchCandidateProviders.mockResolvedValue([spotify]);
+      api.getAlbumMatchCandidates.mockRejectedValue(new Error("down"));
+
+      await open("candidates");
+      expect(dialogText()).toContain("Could not load album matches.");
+    });
+
+    it("reports no releases when no provider can be searched", async () => {
+      api.getAlbumMatchCandidateProviders.mockResolvedValue([]);
+
+      await open("candidates");
+      expect(api.getAlbumMatchCandidates).not.toHaveBeenCalled();
+      expect(dialogText()).toContain("No matching releases found");
+    });
   });
 });

@@ -140,6 +140,12 @@ export interface AlbumMatchCandidate {
   evidence: "match" | "needs_confirmation";
 }
 
+export interface AlbumMatchCandidateProvider {
+  provider_instance: string;
+  provider_domain: string;
+  provider_name: string;
+}
+
 export interface AlbumRelinkOperation {
   id: number;
   provider_domain: string;
@@ -1998,12 +2004,25 @@ export class MusicAssistantApi {
     });
   }
 
+  public getAlbumMatchCandidateProviders(
+    db_id: string,
+  ): Promise<AlbumMatchCandidateProvider[]> {
+    return this.sendCommand(
+      "music/albums/match_candidate_providers",
+      { db_id },
+      albumRelinkOptions,
+    );
+  }
+
   public getAlbumMatchCandidates(
     db_id: string,
+    provider_instance?: string,
   ): Promise<AlbumMatchCandidate[]> {
     return this.sendCommand(
       "music/albums/match_candidates",
-      { db_id },
+      provider_instance === undefined
+        ? { db_id }
+        : { db_id, provider_instance },
       albumRelinkOptions,
     );
   }
