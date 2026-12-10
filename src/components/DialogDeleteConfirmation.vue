@@ -28,17 +28,37 @@
         </div>
       </div>
       <DialogFooter>
-        <Button type="button" variant="outline" @click="open = false">
+        <Button
+          type="button"
+          variant="outline"
+          :disabled="loading"
+          @click="open = false"
+        >
           {{ $t("cancel") }}
         </Button>
         <Button
+          :key="confirmLabel"
           type="button"
-          :variant="destructive ? 'destructive' : 'default'"
+          :variant="
+            finalConfirmation
+              ? 'outline'
+              : destructive
+                ? 'destructive'
+                : 'default'
+          "
           :disabled="loading || (!!acknowledgement && acknowledged !== true)"
           data-testid="delete-confirmation-confirm"
           @click="handleConfirm"
         >
           {{ confirmLabel }}
+        </Button>
+        <Button
+          v-if="alternative"
+          type="button"
+          :disabled="loading"
+          @click="handleAlternative"
+        >
+          {{ alternative.label }}
         </Button>
       </DialogFooter>
     </DialogContent>
@@ -76,9 +96,23 @@ const destructive = ref(true);
 const acknowledgement = ref("");
 const acknowledged = ref<boolean | "indeterminate">(false);
 const acknowledgementId = useId();
+const alternative = ref<DeleteConfirmationDialogEvent["alternative"]>();
+const finalConfirmation =
+  ref<DeleteConfirmationDialogEvent["finalConfirmation"]>();
 let onConfirm: (() => void | Promise<void>) | undefined;
 
 const handleConfirm = async () => {
+  if (loading.value) return;
+  if (finalConfirmation.value) {
+    ({
+      title: title.value,
+      message: message.value,
+      confirmLabel: confirmLabel.value,
+    } = finalConfirmation.value);
+    finalConfirmation.value = undefined;
+    alternative.value = undefined;
+    return;
+  }
   if (!onConfirm) {
     open.value = false;
     return;
@@ -88,6 +122,16 @@ const handleConfirm = async () => {
     await onConfirm();
   } finally {
     open.value = false;
+  }
+};
+
+const handleAlternative = async () => {
+  if (!alternative.value || loading.value) return;
+  try {
+    loading.value = true;
+    if ((await alternative.value.onConfirm()) !== false) open.value = false;
+  } finally {
+    loading.value = false;
   }
 };
 
@@ -101,6 +145,8 @@ const reset = () => {
   acknowledged.value = false;
   loading.value = false;
   onConfirm = undefined;
+  alternative.value = undefined;
+  finalConfirmation.value = undefined;
 };
 
 // the confirmation can be asked on top of another dialog that stays open
@@ -129,6 +175,8 @@ onMounted(() => {
       destructive.value = evt.destructive ?? true;
       acknowledgement.value = evt.acknowledgement ?? "";
       onConfirm = evt.onConfirm;
+      alternative.value = evt.alternative;
+      finalConfirmation.value = evt.finalConfirmation;
       open.value = true;
     },
   );

@@ -10,23 +10,47 @@ const REMOVAL_MESSAGE_KEYS: Partial<Record<ProviderType, string>> = {
 
 /**
  * Asks for confirmation before removing a provider, stating what is removed
- * along with it. Removing a music source has to be acknowledged explicitly.
+ * along with it. Removing the associated library requires a second confirmation.
  */
 export const confirmProviderRemoval = function (
   config: ProviderConfig,
   name: string,
-  onConfirm: () => void | Promise<void>,
+  onConfirm: (keepLibrary?: boolean) => void | false | Promise<void | false>,
 ): void {
   const messageKey =
     REMOVAL_MESSAGE_KEYS[config.type] ?? "settings.remove_provider_confirm";
   eventbus.emit("deleteConfirmationDialog", {
-    title: $t("settings.remove_provider"),
-    message: $t(messageKey, [name]),
-    confirmLabel: $t("settings.remove_provider"),
-    acknowledgement:
+    title:
       config.type === ProviderType.MUSIC
-        ? $t("settings.remove_music_source_acknowledgement")
+        ? $t("settings.remove_music_source_title", [name])
+        : $t("settings.remove_provider"),
+    message: $t(messageKey, [name]),
+    confirmLabel:
+      config.type === ProviderType.MUSIC
+        ? $t("settings.remove_associated_library")
+        : $t("settings.remove_provider"),
+    finalConfirmation:
+      config.type === ProviderType.MUSIC
+        ? {
+            title: $t("settings.remove_music_source_and_library_title", [name]),
+            message: $t(
+              "settings.remove_music_source_and_library_description",
+              [name],
+            ),
+            confirmLabel: $t("settings.remove_music_source_and_library", [
+              name,
+            ]),
+          }
         : undefined,
-    onConfirm,
+    alternative:
+      config.type === ProviderType.MUSIC
+        ? {
+            label: $t("settings.keep_library"),
+            onConfirm: () => onConfirm(true),
+          }
+        : undefined,
+    onConfirm: async () => {
+      await onConfirm(config.type === ProviderType.MUSIC ? false : undefined);
+    },
   });
 };

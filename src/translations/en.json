@@ -1374,9 +1374,14 @@
             "empty_text_container": "There is no folder, drive or network share to pick from yet. Map the folder that holds your files into the Music Assistant container and restart it.",
             "empty_text_member": "There is no folder, drive or network share to pick from yet. Ask an administrator to add one."
         },
-        "remove_music_source_with_album_retention": "Remove \"{0}\"? Saved and favorited albums stay in your library. Albums without another playable source will be unavailable. Other entries and play history from this source may be removed permanently.",
+        "remove_music_source_title": "Remove {0} from Music Assistant?",
+        "remove_music_source_with_album_retention": "Keep your artists, tracks, albums, and playlists in Music Assistant. No music is downloaded. Albums without a playable source stay greyed out. Use Find on your music services to link a greyed-out album to another service that can play it.",
+        "keep_library": "Keep library",
+        "remove_associated_library": "Remove associated library",
         "remove_provider_confirm_player": "Remove \"{0}\"? Its players and their settings are removed too. This cannot be undone.",
-        "remove_music_source_acknowledgement": "I understand that some library entries and play history may be removed"
+        "remove_music_source_and_library_title": "Remove {0} and its library?",
+        "remove_music_source_and_library_description": "Artists, tracks, and albums saved only through {0} will be removed from Music Assistant, along with your {0} playlists. Music available through another source and local Music Assistant playlists will stay.",
+        "remove_music_source_and_library": "Remove {0} and its library"
     },
     "show_info": "Show info",
     "show_select_boxes": "Show selection boxes",

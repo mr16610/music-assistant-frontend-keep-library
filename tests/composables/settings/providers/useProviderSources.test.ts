@@ -711,7 +711,10 @@ describe("removeSource", () => {
     result.removeSource(config);
     await confirmRemoval();
 
-    expect(apiMock.removeProviderConfig).toHaveBeenCalledWith("spotify--1");
+    expect(apiMock.removeProviderConfig).toHaveBeenCalledWith(
+      "spotify--1",
+      false,
+    );
     expect(listedIds(result)).toHaveLength(0);
   });
 

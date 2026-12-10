@@ -89,12 +89,13 @@ export function useHassConnectionActions(
 
   const remove = function (current: ProviderConfig) {
     const name = nameOf(current);
-    confirmProviderRemoval(current, name, async () => {
+    confirmProviderRemoval(current, name, async (keepLibrary) => {
       try {
-        await api.removeProviderConfig(current.instance_id);
+        await api.removeProviderConfig(current.instance_id, keepLibrary);
         toast.success($t("settings.provider_removed", [name]));
       } catch (err) {
         toast.error(String(err));
+        return false;
       }
     });
   };

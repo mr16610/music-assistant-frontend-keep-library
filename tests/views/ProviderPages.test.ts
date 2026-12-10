@@ -437,7 +437,10 @@ describe("Providers", () => {
     await removeCall?.[1].onConfirm();
     await flushPromises();
 
-    expect(apiMock.removeProviderConfig).toHaveBeenCalledWith("spotify--test");
+    expect(apiMock.removeProviderConfig).toHaveBeenCalledWith(
+      "spotify--test",
+      false,
+    );
     expect(wrapper.findAllComponents(ProviderRowStub)).toHaveLength(0);
   });
 
@@ -1981,7 +1984,10 @@ describe("Providers loading", () => {
       await removeCall?.[1].onConfirm();
       await flushPromises();
 
-      expect(apiMock.removeProviderConfig).toHaveBeenCalledWith("radio--a");
+      expect(apiMock.removeProviderConfig).toHaveBeenCalledWith(
+        "radio--a",
+        false,
+      );
       expect(wrapper.findAllComponents(ProviderRowStub)).toHaveLength(0);
     });
 

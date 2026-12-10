@@ -3208,13 +3208,17 @@ export class MusicAssistantApi {
     );
   }
 
-  public removeProviderConfig(instance_id: string): Promise<void> {
+  public removeProviderConfig(
+    instance_id: string,
+    keep_library?: boolean,
+  ): Promise<void> {
     // Remove ProviderConfig. Callers report a failed removal themselves, so
     // opt out of the global error toast.
     return this.sendCommand(
       "config/providers/remove",
       {
         instance_id,
+        keep_library,
       },
       { suppressGlobalError: true },
     );

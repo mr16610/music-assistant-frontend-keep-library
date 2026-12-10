@@ -32,19 +32,31 @@ describe("confirmProviderRemoval", () => {
     vi.clearAllMocks();
   });
 
-  it("uses the album retention warning and requires acknowledgement", () => {
+  it("offers to keep the library and supplies a separate removal confirmation", () => {
+    const onConfirm = vi.fn();
     confirmProviderRemoval(
       providerConfig({ type: ProviderType.MUSIC }),
       "My Spotify",
-      vi.fn(),
+      onConfirm,
     );
 
     expect(emittedPayload()).toMatchObject({
-      title: "settings.remove_provider",
+      title: "settings.remove_music_source_title:My Spotify",
       message: "settings.remove_music_source_with_album_retention:My Spotify",
-      confirmLabel: "settings.remove_provider",
-      acknowledgement: "settings.remove_music_source_acknowledgement",
+      confirmLabel: "settings.remove_associated_library",
+      finalConfirmation: {
+        title: "settings.remove_music_source_and_library_title:My Spotify",
+        message:
+          "settings.remove_music_source_and_library_description:My Spotify",
+        confirmLabel: "settings.remove_music_source_and_library:My Spotify",
+      },
     });
+    const payload = emittedPayload();
+    expect(payload.acknowledgement).toBeUndefined();
+    payload.alternative?.onConfirm();
+    expect(onConfirm).toHaveBeenLastCalledWith(true);
+    payload.onConfirm();
+    expect(onConfirm).toHaveBeenLastCalledWith(false);
   });
 
   it("warns that a player provider takes its players along", () => {
@@ -75,8 +87,13 @@ describe("confirmProviderRemoval", () => {
   it("hands the confirm callback to the dialog", () => {
     const onConfirm = vi.fn();
 
-    confirmProviderRemoval(providerConfig(), "My Spotify", onConfirm);
+    confirmProviderRemoval(
+      providerConfig({ type: ProviderType.PLAYER }),
+      "Sonos",
+      onConfirm,
+    );
 
-    expect(emittedPayload().onConfirm).toBe(onConfirm);
+    emittedPayload().onConfirm();
+    expect(onConfirm).toHaveBeenCalledWith(undefined);
   });
 });

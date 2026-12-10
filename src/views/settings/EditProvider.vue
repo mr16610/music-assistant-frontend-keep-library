@@ -687,9 +687,9 @@ const onRemove = function () {
   if (!config.value) return;
   const instanceId = config.value.instance_id;
   const name = providerName.value;
-  confirmProviderRemoval(config.value, name, async () => {
+  confirmProviderRemoval(config.value, name, async (keepLibrary) => {
     try {
-      await api.removeProviderConfig(instanceId);
+      await api.removeProviderConfig(instanceId, keepLibrary);
       toast.success(t("settings.provider_removed", [name]));
       // another source opened meanwhile keeps its page and its edits
       if (!isCurrentProvider(instanceId)) return;
@@ -700,6 +700,7 @@ const onRemove = function () {
       router.replace(providersRoute());
     } catch (err) {
       toast.error(String(err));
+      return false;
     }
   });
 };

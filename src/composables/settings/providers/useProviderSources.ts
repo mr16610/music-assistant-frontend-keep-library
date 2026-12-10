@@ -124,16 +124,21 @@ export function useProviderSources(options: UseProviderSourcesOptions) {
   // dropped from the list once the server has removed it
   const removeSource = function (config: ProviderConfig) {
     const instanceId = config.instance_id;
-    confirmProviderRemoval(config, getProviderName(config), async () => {
-      try {
-        await api.removeProviderConfig(instanceId);
-        providerConfigs.value = providerConfigs.value.filter(
-          (x) => x.instance_id != instanceId,
-        );
-      } catch (err) {
-        toast.error(String(err));
-      }
-    });
+    confirmProviderRemoval(
+      config,
+      getProviderName(config),
+      async (keepLibrary) => {
+        try {
+          await api.removeProviderConfig(instanceId, keepLibrary);
+          providerConfigs.value = providerConfigs.value.filter(
+            (x) => x.instance_id != instanceId,
+          );
+        } catch (err) {
+          toast.error(String(err));
+          return false;
+        }
+      },
+    );
   };
 
   let unsubProvidersUpdated: (() => void) | undefined;

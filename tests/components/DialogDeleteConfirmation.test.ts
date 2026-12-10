@@ -100,6 +100,59 @@ describe("DialogDeleteConfirmation", () => {
     expect(event.onConfirm).toHaveBeenCalledOnce();
   });
 
+  it("lets the user keep the library without acknowledging removal and retry on failure", async () => {
+    const wrapper = mountDialog();
+    const keep = vi
+      .fn()
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(undefined);
+    const event = await openDialog({
+      acknowledgement: "I understand",
+      alternative: { label: "Keep library", onConfirm: keep },
+    });
+
+    const keepButton = wrapper
+      .findAll("button")
+      .find((button) => button.text() === "Keep library")!;
+    expect(keepButton.attributes("disabled")).toBeUndefined();
+    await keepButton.trigger("click");
+    await flushPromises();
+
+    expect(keepButton.attributes("disabled")).toBeUndefined();
+    expect(event.onConfirm).not.toHaveBeenCalled();
+    await keepButton.trigger("click");
+    await flushPromises();
+
+    expect(keep).toHaveBeenCalledTimes(2);
+    expect(
+      wrapper.find('[data-testid="delete-confirmation-confirm"]').exists(),
+    ).toBe(false);
+  });
+
+  it("calls the destructive action only after the second confirmation", async () => {
+    const wrapper = mountDialog();
+    const event = await openDialog({
+      confirmLabel: "Remove associated library",
+      alternative: { label: "Keep library", onConfirm: vi.fn() },
+      finalConfirmation: {
+        title: "Remove Tidal and its library?",
+        message: "Music saved only through Tidal will be removed.",
+        confirmLabel: "Remove Tidal and its library",
+      },
+    });
+    const button = '[data-testid="delete-confirmation-confirm"]';
+    await wrapper.get(button).trigger("click");
+    expect(event.onConfirm).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("Remove Tidal and its library?");
+    expect(wrapper.text()).not.toContain("Keep library");
+    expect(
+      wrapper.find('[data-testid="delete-confirmation-acknowledge"]').exists(),
+    ).toBe(false);
+    await wrapper.get(button).trigger("click");
+    await flushPromises();
+    expect(event.onConfirm).toHaveBeenCalledOnce();
+  });
+
   it("enables confirm right away without an acknowledgement", async () => {
     const wrapper = mountDialog();
     const event = await openDialog();

@@ -61,6 +61,11 @@ export type DeleteConfirmationDialogEvent = {
   // shown as a list below the message, such as the names of what is removed
   items?: string[];
   onConfirm: () => void | Promise<void>;
+  finalConfirmation?: { title: string; message: string; confirmLabel: string };
+  alternative?: {
+    label: string;
+    onConfirm: () => void | false | Promise<void | false>;
+  };
 };
 
 export type PlayerGroupPlaybackChange = "remove" | "power_off";

@@ -1338,7 +1338,10 @@ describe("EditProvider", () => {
     await removeCall?.[1].onConfirm();
     await flushPromises();
 
-    expect(apiMock.removeProviderConfig).toHaveBeenCalledWith("spotify--test");
+    expect(apiMock.removeProviderConfig).toHaveBeenCalledWith(
+      "spotify--test",
+      false,
+    );
     expect(toastMock.success).toHaveBeenCalledWith("settings.provider_removed");
     expect(i18nMock.t).toHaveBeenCalledWith("settings.provider_removed", [
       "My Spotify",
@@ -1934,7 +1937,10 @@ describe("EditProvider actions and sections", () => {
     await removeCall?.[1].onConfirm();
     await flushPromises();
 
-    expect(apiMock.removeProviderConfig).toHaveBeenCalledWith("spotify--test");
+    expect(apiMock.removeProviderConfig).toHaveBeenCalledWith(
+      "spotify--test",
+      false,
+    );
     // unsaved edits have nothing left to save to, so they must not hold the way out
     expect(discardChanges).toHaveBeenCalled();
     // the page of the removed source is replaced, so back cannot return to it
