@@ -16,6 +16,15 @@
         >
           <li v-for="(item, index) in items" :key="index">{{ item }}</li>
         </ul>
+        <p
+          v-if="progressText"
+          class="mt-4 flex items-center gap-2 text-sm"
+          aria-live="polite"
+          data-testid="delete-confirmation-progress"
+        >
+          <Spinner class="size-4 shrink-0" />
+          {{ progressText }}
+        </p>
         <div v-if="acknowledgement" class="mt-4 flex items-start gap-2">
           <Checkbox
             :id="acknowledgementId"
@@ -76,12 +85,21 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
 import {
   eventbus,
   type DeleteConfirmationDialogEvent,
 } from "@/plugins/eventbus";
 import { store } from "@/plugins/store";
-import { onBeforeUnmount, onMounted, ref, useId, watch } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  shallowRef,
+  useId,
+  watch,
+} from "vue";
 import { useI18n } from "vue-i18n";
 
 const { t } = useI18n();
@@ -99,6 +117,12 @@ const acknowledgementId = useId();
 const alternative = ref<DeleteConfirmationDialogEvent["alternative"]>();
 const finalConfirmation =
   ref<DeleteConfirmationDialogEvent["finalConfirmation"]>();
+// shallow, so the caller's ref is kept as it is and stays reactive
+const progress = shallowRef<DeleteConfirmationDialogEvent["progress"]>();
+// only while the confirmation runs: before that there is nothing to report
+const progressText = computed(() =>
+  loading.value ? (progress.value?.value ?? "") : "",
+);
 let onConfirm: (() => void | Promise<void>) | undefined;
 
 const handleConfirm = async () => {
@@ -147,6 +171,7 @@ const reset = () => {
   onConfirm = undefined;
   alternative.value = undefined;
   finalConfirmation.value = undefined;
+  progress.value = undefined;
 };
 
 // the confirmation can be asked on top of another dialog that stays open
@@ -177,6 +202,7 @@ onMounted(() => {
       onConfirm = evt.onConfirm;
       alternative.value = evt.alternative;
       finalConfirmation.value = evt.finalConfirmation;
+      progress.value = evt.progress;
       open.value = true;
     },
   );

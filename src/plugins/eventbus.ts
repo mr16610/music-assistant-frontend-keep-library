@@ -3,6 +3,7 @@
 import type { ContextMenuItem } from "@/helpers/context_menu_item";
 import type { MultiChannelLayouts } from "@/helpers/multi_channel";
 import mitt, { Emitter } from "mitt";
+import type { Ref } from "vue";
 import {
   ConfigValueType,
   MediaItemType,
@@ -61,6 +62,9 @@ export type DeleteConfirmationDialogEvent = {
   // shown as a list below the message, such as the names of what is removed
   items?: string[];
   onConfirm: () => void | Promise<void>;
+  // shown with a spinner below the message while a confirmation is running, such
+  // as how far a long removal has got
+  progress?: Readonly<Ref<string>>;
   finalConfirmation?: { title: string; message: string; confirmLabel: string };
   alternative?: {
     label: string;

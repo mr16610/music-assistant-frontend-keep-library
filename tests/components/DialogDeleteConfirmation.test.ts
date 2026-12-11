@@ -5,6 +5,7 @@ import {
 } from "@/plugins/eventbus";
 import { enableAutoUnmount, flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ref } from "vue";
 
 const { storeMock } = vi.hoisted(() => ({
   storeMock: {
@@ -233,5 +234,35 @@ describe("DialogDeleteConfirmation", () => {
         .get('[data-testid="delete-confirmation-confirm"]')
         .attributes("disabled"),
     ).toBeDefined();
+  });
+
+  it("shows the progress only while the confirmation runs", async () => {
+    const wrapper = mountDialog();
+    const progress = ref("Removing Spotify…");
+    let finish: () => void = () => {};
+    await openDialog({
+      progress,
+      alternative: {
+        label: "Keep library",
+        onConfirm: () => new Promise<void>((resolve) => (finish = resolve)),
+      },
+    });
+    const progressLine = () =>
+      wrapper.find('[data-testid="delete-confirmation-progress"]');
+    expect(progressLine().exists()).toBe(false);
+
+    const keep = wrapper
+      .findAll("button")
+      .find((button) => button.text() === "Keep library");
+    await keep?.trigger("click");
+    expect(progressLine().text()).toBe("Removing Spotify…");
+
+    progress.value = "Copying playlists: 3 of 23";
+    await flushPromises();
+    expect(progressLine().text()).toBe("Copying playlists: 3 of 23");
+
+    finish();
+    await flushPromises();
+    expect(progressLine().exists()).toBe(false);
   });
 });
