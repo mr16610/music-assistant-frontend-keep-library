@@ -2,6 +2,8 @@
 
 > **An unofficial fork** of the [Music Assistant frontend](https://github.com/music-assistant/frontend), based on **2.17.392**, and not affiliated with or supported by the Music Assistant project. It holds the screens of the [Keep-Library fork of the Music Assistant server](https://github.com/mr16610/music-assistant-server-keep-library): the choice to keep or remove the library when you remove a music service, with progress while it runs; finding, confirming, rejecting and undoing a playable edition for a greyed-out album; and the keep-or-remove question when you turn off a sync option. It is meant to run with that server. The server repo explains what the fork does and how to try it; please report problems there, not to the Music Assistant project.
 
+> **No credit needed.** Anyone, including the Music Assistant project, is welcome to take any part of this fork (code, ideas, texts, screenshots) and use it however they like, without mentioning this fork or its author. The code stays under the Apache 2.0 licence, like Music Assistant itself.
+
 ---
 
 # Music Assistant frontend (Vue PWA)
