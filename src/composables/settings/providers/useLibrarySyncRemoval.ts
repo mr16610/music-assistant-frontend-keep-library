@@ -1,17 +1,17 @@
 import type { MediaType } from "@/plugins/api/interfaces";
 import { api } from "@/plugins/api";
 import { eventbus } from "@/plugins/eventbus";
-import { useI18n } from "vue-i18n";
+import { $t as t } from "@/plugins/i18n";
 import { toast } from "vue-sonner";
 
 /**
  * Asks what happens to the library items of a music source whose library sync
  * is turned off, and removes them when asked to. Turning a sync off stops future
- * syncs, but what earlier syncs added stays unless it is removed.
+ * syncs, but what earlier syncs added stays unless it is removed. It uses the
+ * app's global translations, so a component that is mounted outside a page,
+ * such as a dialog of the setup wizard, can use it as well.
  */
 export const useLibrarySyncRemoval = function () {
-  const { t } = useI18n();
-
   /**
    * Asks to keep or remove what the source added for the given media types.
    * Cancel calls neither choice.

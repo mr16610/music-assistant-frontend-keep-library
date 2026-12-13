@@ -53,10 +53,19 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
+import { useLibrarySyncRemoval } from "@/composables/settings/providers/useLibrarySyncRemoval";
 import { useConfigAction } from "@/composables/useConfigAction";
+import { librarySyncTurnedOff } from "@/helpers/library_sync_turned_off";
 import { isInVuetifyOverlay } from "@/helpers/vuetify_overlay";
 import { api } from "@/plugins/api";
-import type { ConfigValueType, ProviderConfig } from "@/plugins/api/interfaces";
+import {
+  type ConfigValueType,
+  type MediaType,
+  type ProviderConfig,
+  ProviderType,
+  Scope,
+} from "@/plugins/api/interfaces";
+import { authManager } from "@/plugins/auth";
 import { $t } from "@/plugins/i18n";
 import EditConfig from "@/views/settings/EditConfig.vue";
 import { computed, ref, watch } from "vue";
@@ -110,9 +119,53 @@ watch(
   { immediate: true },
 );
 
+const { askLibrarySyncRemoval, removeLibraryItems } = useLibrarySyncRemoval();
+
 const save = async function (values: Record<string, ConfigValueType>) {
   const current = config.value;
   if (!current) return;
+  // removing what a sync added changes the library for every user, which only
+  // users who may manage the library can do; the others just save
+  if (
+    current.type !== ProviderType.MUSIC ||
+    !current.enabled ||
+    !authManager.hasScope(Scope.LIBRARY_MANAGE)
+  ) {
+    await store(current, values, []);
+    return;
+  }
+  let turnedOff: MediaType[];
+  try {
+    // the form edits the loaded entries in place, so what is stored now has to
+    // come from the server; the error toast below says why it could not
+    const stored = await api.getProviderConfig(current.instance_id, {
+      suppressGlobalError: true,
+    });
+    turnedOff = librarySyncTurnedOff(stored.values, values);
+  } catch (error) {
+    editConfig.value?.saveFailed();
+    toast.error(String(error));
+    return;
+  }
+  if (!turnedOff.length) {
+    await store(current, values, []);
+    return;
+  }
+  // nothing is saved until the user chooses, and cancelling keeps the edits
+  editConfig.value?.saveFailed();
+  askLibrarySyncRemoval(name.value, turnedOff, (removeItems) => {
+    // closed or reopened meanwhile: these values are not what the form shows
+    if (!open.value || config.value !== current) return;
+    void store(current, values, removeItems ? turnedOff : []);
+  });
+};
+
+/** Saves the settings and, when asked to, removes what the turned off syncs added. */
+const store = async function (
+  current: ProviderConfig,
+  values: Record<string, ConfigValueType>,
+  removeItemsOf: MediaType[],
+) {
   try {
     // the error toast below says why, so the global one stays quiet
     await api.saveProviderConfig(
@@ -122,6 +175,9 @@ const save = async function (values: Record<string, ConfigValueType>) {
       { suppressGlobalError: true },
     );
     toast.success($t("settings.provider_saved"));
+    if (removeItemsOf.length) {
+      void removeLibraryItems(current.instance_id, name.value, removeItemsOf);
+    }
     open.value = false;
   } catch (error) {
     editConfig.value?.saveFailed();

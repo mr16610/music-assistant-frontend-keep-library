@@ -1,5 +1,11 @@
 import ProviderSettingsDialog from "@/components/settings/providers/ProviderSettingsDialog.vue";
-import { ConfigEntryType, type ConfigEntry } from "@/plugins/api/interfaces";
+import {
+  ConfigEntryType,
+  MediaType,
+  ProviderType,
+  Scope,
+  type ConfigEntry,
+} from "@/plugins/api/interfaces";
 import {
   enableAutoUnmount,
   flushPromises,
@@ -9,7 +15,17 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 
-const { apiMock, saveFailedMock, toastMock } = vi.hoisted(() => ({
+const {
+  apiMock,
+  askRemovalMock,
+  hasScopeMock,
+  removeItemsMock,
+  saveFailedMock,
+  toastMock,
+} = vi.hoisted(() => ({
+  askRemovalMock: vi.fn(),
+  hasScopeMock: vi.fn(),
+  removeItemsMock: vi.fn(),
   apiMock: {
     providers: {} as Record<string, { domain: string; name: string }>,
     providerManifests: {} as Record<
@@ -28,6 +44,16 @@ const { apiMock, saveFailedMock, toastMock } = vi.hoisted(() => ({
 vi.mock("@/plugins/api", () => ({ api: apiMock, default: apiMock }));
 
 vi.mock("@/plugins/i18n", () => ({ $t: (key: string) => key }));
+
+vi.mock("@/plugins/auth", () => ({ authManager: { hasScope: hasScopeMock } }));
+
+// the question and the removal are tested with the provider's own page
+vi.mock("@/composables/settings/providers/useLibrarySyncRemoval", () => ({
+  useLibrarySyncRemoval: () => ({
+    askLibrarySyncRemoval: askRemovalMock,
+    removeLibraryItems: removeItemsMock,
+  }),
+}));
 
 vi.mock("vue-sonner", () => ({ toast: toastMock }));
 
@@ -170,6 +196,10 @@ describe("ProviderSettingsDialog", () => {
     apiMock.saveProviderConfig.mockReset();
     apiMock.saveProviderConfig.mockResolvedValue(receiverConfig());
     saveFailedMock.mockReset();
+    askRemovalMock.mockReset();
+    removeItemsMock.mockReset();
+    hasScopeMock.mockReset();
+    hasScopeMock.mockReturnValue(true);
     toastMock.error.mockReset();
     toastMock.success.mockReset();
   });
@@ -274,5 +304,101 @@ describe("ProviderSettingsDialog", () => {
 
     expect(toastMock.error).toHaveBeenCalledWith("Error: gone");
     expect(wrapper.emitted("update:open")).toEqual([[false]]);
+  });
+  describe("a music source whose album sync is turned off", () => {
+    const MUSIC_ID = "spotify--1";
+
+    function musicConfig(albumSync: boolean) {
+      return {
+        instance_id: MUSIC_ID,
+        domain: "spotify",
+        type: ProviderType.MUSIC,
+        enabled: true,
+        values: {
+          library_sync_albums: {
+            ...stringEntry("library_sync_albums", albumSync),
+            default_value: true,
+          },
+        },
+      };
+    }
+
+    function mountMusic() {
+      return mount(ProviderSettingsDialog, {
+        props: { instanceId: MUSIC_ID, open: true },
+        global: {
+          mocks: { $t: (key: string) => key },
+          stubs: { EditConfig: EditConfigStub, ProviderIcon: true },
+        },
+      });
+    }
+
+    beforeEach(() => {
+      apiMock.providers[MUSIC_ID] = { domain: "spotify", name: "Spotify" };
+      apiMock.getProviderConfig.mockResolvedValue(musicConfig(true));
+    });
+
+    it("asks first, then saves and removes what the sync added", async () => {
+      const wrapper = mountMusic();
+      await flushPromises();
+
+      form(wrapper).vm.$emit("submit", { library_sync_albums: false });
+      await flushPromises();
+
+      expect(apiMock.getProviderConfig).toHaveBeenLastCalledWith(MUSIC_ID, {
+        suppressGlobalError: true,
+      });
+      expect(apiMock.saveProviderConfig).not.toHaveBeenCalled();
+      expect(askRemovalMock).toHaveBeenCalledWith(
+        "Spotify",
+        [MediaType.ALBUM],
+        expect.any(Function),
+      );
+      // nothing saved yet, so the form keeps its edits
+      expect(saveFailedMock).toHaveBeenCalledOnce();
+
+      const choose = askRemovalMock.mock.calls[0][2] as (r: boolean) => void;
+      choose(true);
+      await flushPromises();
+
+      expect(apiMock.saveProviderConfig).toHaveBeenCalledWith(
+        "spotify",
+        { library_sync_albums: false, enabled: true },
+        MUSIC_ID,
+        { suppressGlobalError: true },
+      );
+      expect(removeItemsMock).toHaveBeenCalledWith(MUSIC_ID, "Spotify", [
+        MediaType.ALBUM,
+      ]);
+      expect(wrapper.emitted("update:open")).toEqual([[false]]);
+    });
+
+    it("keeps the items when the user chooses to", async () => {
+      const wrapper = mountMusic();
+      await flushPromises();
+
+      form(wrapper).vm.$emit("submit", { library_sync_albums: false });
+      await flushPromises();
+      (askRemovalMock.mock.calls[0][2] as (r: boolean) => void)(false);
+      await flushPromises();
+
+      expect(apiMock.saveProviderConfig).toHaveBeenCalledOnce();
+      expect(removeItemsMock).not.toHaveBeenCalled();
+    });
+
+    it("just saves for a user who may not manage the library", async () => {
+      hasScopeMock.mockImplementation(
+        (scope: Scope) => scope !== Scope.LIBRARY_MANAGE,
+      );
+      const wrapper = mountMusic();
+      await flushPromises();
+
+      form(wrapper).vm.$emit("submit", { library_sync_albums: false });
+      await flushPromises();
+
+      expect(askRemovalMock).not.toHaveBeenCalled();
+      expect(apiMock.saveProviderConfig).toHaveBeenCalledOnce();
+      expect(wrapper.emitted("update:open")).toEqual([[false]]);
+    });
   });
 });
