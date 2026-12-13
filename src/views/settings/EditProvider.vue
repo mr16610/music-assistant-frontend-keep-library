@@ -721,8 +721,22 @@ const retrySave = function () {
 };
 
 const onSubmit = async function (values: Record<string, ConfigValueType>) {
-  if (config.value!.type !== ProviderType.MUSIC || !config.value!.enabled) {
-    saveConfig(values, []);
+  // the source this save is for: the page can show another source by the time
+  // the user has answered the question below
+  const target = {
+    domain: config.value!.domain,
+    instanceId: config.value!.instance_id,
+    enabled: config.value!.enabled,
+    name: providerName.value,
+  };
+  // removing what a sync added changes the library for every user, which only
+  // users who may manage the library can do; the others just save
+  if (
+    config.value!.type !== ProviderType.MUSIC ||
+    !target.enabled ||
+    !authManager.hasScope(Scope.LIBRARY_MANAGE)
+  ) {
+    saveConfig(values, [], target);
     return;
   }
   // the form edits the loaded entries in place, so what is stored now has to
@@ -731,7 +745,10 @@ const onSubmit = async function (values: Record<string, ConfigValueType>) {
   lastSubmitValues.value = values;
   let turnedOff: MediaType[];
   try {
-    const stored = await api.getProviderConfig(config.value!.instance_id);
+    // the save error dialog below shows the reason, so skip the global toast
+    const stored = await api.getProviderConfig(target.instanceId, {
+      suppressGlobalError: true,
+    });
     turnedOff = librarySyncTurnedOff(stored.values, values);
   } catch (err) {
     loading.value = false;
@@ -741,31 +758,39 @@ const onSubmit = async function (values: Record<string, ConfigValueType>) {
     return;
   }
   loading.value = false;
+  if (!isCurrentProvider(target.instanceId)) return;
   if (!turnedOff.length) {
-    saveConfig(values, []);
+    saveConfig(values, [], target);
     return;
   }
   // nothing is saved until the user chooses, and cancelling keeps the edits guarded
   editConfig.value?.saveFailed();
-  askLibrarySyncRemoval(providerName.value, turnedOff, (removeItems) => {
+  askLibrarySyncRemoval(target.name, turnedOff, (removeItems) => {
+    // the user went on to another source meanwhile: these values are not its own
+    if (!isCurrentProvider(target.instanceId)) return;
     editConfig.value?.discardChanges();
-    saveConfig(values, removeItems ? turnedOff : []);
+    saveConfig(values, removeItems ? turnedOff : [], target);
   });
 };
 
 const saveConfig = function (
   values: Record<string, ConfigValueType>,
   removeItemsOf: MediaType[],
+  target: {
+    domain: string;
+    instanceId: string;
+    enabled: boolean;
+    name: string;
+  },
 ) {
   // save provider config
   loading.value = true;
   lastSubmitValues.value = values;
-  values["enabled"] = config.value!.enabled;
-  const instanceId = config.value!.instance_id;
-  const name = providerName.value;
+  values["enabled"] = target.enabled;
+  const { instanceId, name } = target;
   // the save error dialog shows the server's reason, so skip the global toast
   api
-    .saveProviderConfig(config.value!.domain, values, instanceId, {
+    .saveProviderConfig(target.domain, values, instanceId, {
       suppressGlobalError: true,
     })
     .then(() => {

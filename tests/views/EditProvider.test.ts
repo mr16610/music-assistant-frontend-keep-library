@@ -21,7 +21,7 @@ import {
   ProviderTier,
   ProviderType,
   type ProviderConfig,
-  type Scope,
+  Scope,
   SharedPlayback,
 } from "@/plugins/api/interfaces";
 import type { MusicAssistantApi } from "@/plugins/api";
@@ -2323,8 +2323,31 @@ describe("EditProvider with a library sync option turned off", () => {
   it("compares with the stored settings, not the entries the form edited", async () => {
     const { dialog } = await submit({ library_sync_artists: false });
 
-    expect(apiMock.getProviderConfig).toHaveBeenLastCalledWith("spotify--test");
+    expect(apiMock.getProviderConfig).toHaveBeenLastCalledWith(
+      "spotify--test",
+      { suppressGlobalError: true },
+    );
     expect(dialog?.items).toEqual(["artists"]);
+  });
+
+  it("just saves for a user who may not manage the library", async () => {
+    // removing what a sync added needs library.manage, which a member lacks
+    authMock.hasScope.mockImplementation(
+      scopeChecker(
+        Object.values(Scope).filter(
+          (scope) => scope !== Scope.ALL && scope !== Scope.LIBRARY_MANAGE,
+        ),
+      ),
+    );
+    const { dialog } = await submit({ library_sync_artists: false });
+
+    expect(dialog).toBeUndefined();
+    expect(apiMock.getProviderConfig).not.toHaveBeenCalledWith(
+      "spotify--test",
+      { suppressGlobalError: true },
+    );
+    expect(apiMock.saveProviderConfig).toHaveBeenCalledOnce();
+    expect(apiMock.removeProviderLibraryItems).not.toHaveBeenCalled();
   });
 
   it("shows a failed lookup of the stored settings as a failed save", async () => {

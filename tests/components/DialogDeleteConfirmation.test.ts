@@ -131,6 +131,7 @@ describe("DialogDeleteConfirmation", () => {
   });
 
   it("calls the destructive action only after the second confirmation", async () => {
+    vi.useFakeTimers();
     const wrapper = mountDialog();
     const event = await openDialog({
       confirmLabel: "Remove associated library",
@@ -149,9 +150,65 @@ describe("DialogDeleteConfirmation", () => {
     expect(
       wrapper.find('[data-testid="delete-confirmation-acknowledge"]').exists(),
     ).toBe(false);
+    // a deliberate second click, not the second half of a double click
+    vi.advanceTimersByTime(400);
     await wrapper.get(button).trigger("click");
     await flushPromises();
     expect(event.onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it("does not let a double click pass the second confirmation", async () => {
+    vi.useFakeTimers();
+    const wrapper = mountDialog();
+    const event = await openDialog({
+      confirmLabel: "Remove associated library",
+      finalConfirmation: {
+        title: "Remove Tidal and its library?",
+        message: "Music saved only through Tidal will be removed.",
+        confirmLabel: "Remove Tidal and its library",
+      },
+    });
+    const button = '[data-testid="delete-confirmation-confirm"]';
+    await wrapper.get(button).trigger("click");
+    await wrapper.get(button).trigger("click");
+    await flushPromises();
+    expect(event.onConfirm).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain("Remove Tidal and its library?");
+
+    vi.advanceTimersByTime(400);
+    await wrapper.get(button).trigger("click");
+    await flushPromises();
+    expect(event.onConfirm).toHaveBeenCalledOnce();
+  });
+
+  it("stays open while the removal runs, and after it failed", async () => {
+    const wrapper = mountDialog();
+    let finish: (result: void | false) => void = () => {};
+    const event = await openDialog({
+      onConfirm: vi.fn(
+        () => new Promise<void | false>((resolve) => (finish = resolve)),
+      ),
+    });
+    const button = '[data-testid="delete-confirmation-confirm"]';
+    await wrapper.get(button).trigger("click");
+    expect(wrapper.get(button).attributes("disabled")).toBeDefined();
+
+    // Escape, a click outside or the close button ask the dialog to close
+    wrapper.findComponent(DialogStub).vm.$emit("update:open", false);
+    await flushPromises();
+    expect(wrapper.find(button).exists()).toBe(true);
+
+    // a failed removal leaves the dialog open, so the user can try again
+    finish(false);
+    await flushPromises();
+    expect(wrapper.get(button).attributes("disabled")).toBeUndefined();
+    expect(event.onConfirm).toHaveBeenCalledOnce();
+
+    await wrapper.get(button).trigger("click");
+    finish(undefined);
+    await flushPromises();
+    expect(wrapper.find(button).exists()).toBe(false);
+    expect(event.onConfirm).toHaveBeenCalledTimes(2);
   });
 
   it("enables confirm right away without an acknowledgement", async () => {

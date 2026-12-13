@@ -1,6 +1,6 @@
 <template>
-  <Dialog v-model:open="open">
-    <DialogContent class="sm:max-w-[520px]">
+  <Dialog :open="open" @update:open="setOpen">
+    <DialogContent class="sm:max-w-[520px]" :show-close-button="!loading">
       <DialogHeader>
         <DialogTitle>{{ title }}</DialogTitle>
       </DialogHeader>
@@ -123,7 +123,39 @@ const progress = shallowRef<DeleteConfirmationDialogEvent["progress"]>();
 const progressText = computed(() =>
   loading.value ? (progress.value?.value ?? "") : "",
 );
-let onConfirm: (() => void | Promise<void>) | undefined;
+let onConfirm: DeleteConfirmationDialogEvent["onConfirm"] | undefined;
+// a click this soon after the final confirmation replaced the first one is the
+// second half of a double click, not a decision
+const FINAL_CONFIRMATION_GRACE_MS = 400;
+let finalConfirmationShownAt = 0;
+// each question gets its own number, so an action that finishes after another
+// question was asked leaves that question alone
+let question = 0;
+
+// while an action runs the dialog stays open: it shows the action's progress,
+// and closing it would let the same action be started a second time
+const setOpen = (value: boolean) => {
+  if (!value && loading.value) return;
+  open.value = value;
+};
+
+// runs the chosen action; the dialog closes unless the action reports failure
+// by returning false, so the user can try again or cancel
+const runAction = async (
+  action: () => void | false | Promise<void | false>,
+) => {
+  const asked = question;
+  loading.value = true;
+  let result: void | false = undefined;
+  try {
+    result = await action();
+  } finally {
+    if (asked === question) {
+      loading.value = false;
+      if (result !== false) open.value = false;
+    }
+  }
+};
 
 const handleConfirm = async () => {
   if (loading.value) return;
@@ -135,28 +167,22 @@ const handleConfirm = async () => {
     } = finalConfirmation.value);
     finalConfirmation.value = undefined;
     alternative.value = undefined;
+    finalConfirmationShownAt = Date.now();
+    return;
+  }
+  if (Date.now() - finalConfirmationShownAt < FINAL_CONFIRMATION_GRACE_MS) {
     return;
   }
   if (!onConfirm) {
     open.value = false;
     return;
   }
-  try {
-    loading.value = true;
-    await onConfirm();
-  } finally {
-    open.value = false;
-  }
+  await runAction(onConfirm);
 };
 
 const handleAlternative = async () => {
   if (!alternative.value || loading.value) return;
-  try {
-    loading.value = true;
-    if ((await alternative.value.onConfirm()) !== false) open.value = false;
-  } finally {
-    loading.value = false;
-  }
+  await runAction(alternative.value.onConfirm);
 };
 
 const reset = () => {
@@ -172,6 +198,7 @@ const reset = () => {
   alternative.value = undefined;
   finalConfirmation.value = undefined;
   progress.value = undefined;
+  finalConfirmationShownAt = 0;
 };
 
 // the confirmation can be asked on top of another dialog that stays open
@@ -192,6 +219,7 @@ onMounted(() => {
     "deleteConfirmationDialog",
     (evt: DeleteConfirmationDialogEvent) => {
       reset();
+      question += 1;
       if (!open.value) dialogActiveBeforeOpen = store.dialogActive;
       title.value = evt.title ?? t("delete");
       message.value = evt.message;

@@ -91,10 +91,9 @@ export const confirmProviderRemoval = function (
           }
         : undefined,
     progress,
-    onConfirm: async () => {
-      await removeWithProgress(
+    onConfirm: () =>
+      removeWithProgress(
         config.type === ProviderType.MUSIC ? false : undefined,
-      );
-    },
+      ),
   });
 };

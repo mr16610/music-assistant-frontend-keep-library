@@ -61,7 +61,9 @@ export type DeleteConfirmationDialogEvent = {
   acknowledgement?: string;
   // shown as a list below the message, such as the names of what is removed
   items?: string[];
-  onConfirm: () => void | Promise<void>;
+  // returning false reports a failure: the dialog then stays open, so the user
+  // can try again or cancel
+  onConfirm: () => void | false | Promise<void | false>;
   // shown with a spinner below the message while a confirmation is running, such
   // as how far a long removal has got
   progress?: Readonly<Ref<string>>;

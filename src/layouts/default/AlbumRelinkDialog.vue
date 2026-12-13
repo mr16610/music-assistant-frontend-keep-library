@@ -262,8 +262,19 @@ function retryFailed() {
 
 function setOpen(value: boolean) {
   if (saving.value) return;
-  open.value = value;
-  if (!value) request.value = undefined;
+  if (value) open.value = true;
+  else close();
+}
+
+// the request is forgotten once the close animation is over: until then the
+// dialog still shows it, and without it would show its "undo match" view
+const CLOSE_ANIMATION_MS = 200;
+function close() {
+  open.value = false;
+  const closing = request.value;
+  setTimeout(() => {
+    if (!open.value && request.value === closing) request.value = undefined;
+  }, CLOSE_ANIMATION_MS);
 }
 
 async function load() {
@@ -311,8 +322,7 @@ async function review(candidate: AlbumMatchCandidate, confirm: boolean) {
         candidate.item_id,
       );
       toast.success(t("album_relink.confirmed"));
-      open.value = false;
-      request.value = undefined;
+      close();
     } else {
       await api.rejectAlbumMatchCandidate(
         albumId,

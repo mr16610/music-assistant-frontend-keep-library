@@ -3162,9 +3162,12 @@ export class MusicAssistantApi {
     });
   }
 
-  public async getProviderConfig(instance_id: string): Promise<ProviderConfig> {
+  public async getProviderConfig(
+    instance_id: string,
+    options?: CommandOptions,
+  ): Promise<ProviderConfig> {
     // Return configuration for a single provider.
-    return this.sendCommand("config/providers/get", { instance_id });
+    return this.sendCommand("config/providers/get", { instance_id }, options);
   }
 
   public async getProviderConfigEntries(
